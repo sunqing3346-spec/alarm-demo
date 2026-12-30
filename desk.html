@@ -1,0 +1,30 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>桌面闹铃（别关，可最小化）</title><style id="st">
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%}body{margin:0;background:#12406b;color:#fff;font:16px/1.5 "Microsoft YaHei",sans-serif}
+.w{height:100%;padding:12px 14px;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:8px}h1{font-size:20px;margin:0}p{margin:0;white-space:pre-line;overflow:auto}
+button{width:100%;min-height:46px;border:0;border-radius:8px;background:#ffd21f;color:#7a1400;font:800 18px "Microsoft YaHei",sans-serif;cursor:pointer;flex:none}
+.bs{display:flex;gap:8px;flex:none}.bs button{flex:1 1 0;width:auto;min-width:0}#c{background:#fff}.on .bs button{font-size:16px;padding:0 4px}.on .w{background:#d4380d;border:8px solid #ffd21f;animation:fl 1.1s infinite}.on h1{font-size:26px;font-weight:800;color:#ffd21f}.on p{font-size:24px;font-weight:800;line-height:1.3}
+@keyframes fl{50%{background:#ff6a00}}@media (prefers-reduced-motion:reduce){.on .w{animation:none}}
+</style></head><body><div class="w" id="w"><h1 id="h"></h1><p id="p"></p><div class="bs"><button id="b" hidden></button><button id="c" hidden>5 分钟后再响</button></div></div><script>
+const home=document.body, card=document.getElementById('w'), $=i=>card.querySelector('#'+i), op=window.opener; let cur=null, next='', pip=null;
+const say=(h,p,b,f)=>{$('h').textContent=h;$('p').textContent=p;$('b').hidden=!b;$('b').textContent=b||'';$('b').onclick=f;$('c').hidden=!cur;$('c').onclick=()=>{cur=null;send('later');paint();};};
+const send=t=>{try{op&&op.postMessage({desk:t},location.origin)}catch(e){}};
+// 浮窗：Chrome 自带的“置顶小窗”，压在所有软件上面，不靠 Windows 通知
+async function pin(){
+  if(!window.documentPictureInPicture)return say('这个浏览器钉不住','请用新版 Chrome 或 Edge 打开。');
+  pip=await documentPictureInPicture.requestWindow({width:360,height:210});
+  pip.document.head.append(document.getElementById('st').cloneNode(true));pip.document.title='闹铃';pip.document.body.append(card);
+  const n=document.createElement('div');n.className='w';n.id='note';n.innerHTML='<h1>✅ 闹铃已钉在桌面</h1><p>把这个窗口最小化就行，别关。\n关了，桌面上那块也会没。</p>';home.append(n);
+  pip.addEventListener('pagehide',()=>{pip=null;document.getElementById('note')?.remove();home.append(card);paint();});paint();
+}
+function paint(){
+  for(const b of [home,pip&&pip.document.body])if(b)b.className=cur?'on':'';
+  document.title=cur?cur.title:'桌面闹铃（别关，可最小化）';
+  if(!op)return say('没连上客户管理页面','关掉这个窗口，回到客户管理页面，点“桌面弹窗没开，点这里开”。');
+  if(cur)return say(cur.title,cur.body,'知道了，停铃',()=>{cur=null;send('stop');paint();});
+  if(!pip){send('off');return say('还差一步','点下面，闹铃就一直浮在桌面最上面，切到别的软件也看得见。','把闹铃钉在桌面',()=>pin().catch(e=>say('没钉上',String(e.message||e),'再试一次',()=>pin())));}
+  send('ready');say('🔔 闹铃开着',next?'下一个：'+next:'今天暂时没有闹铃');
+}
+addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==op)return;const m=e.data||{};
+  if('next' in m)next=m.next;if(m.alarm)cur=m.alarm;if(m.clear)cur=null;paint();});
+paint();
+</script></body></html>
